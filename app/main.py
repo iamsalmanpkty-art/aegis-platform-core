@@ -1,8 +1,15 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
+import redis
+import json
 
 app = Flask(__name__)
 
-orders = []
+# Connect to Redis
+redis_client = redis.Redis(
+    host="localhost",
+    port=6379,
+    decode_responses=True
+)
 
 @app.route("/")
 def home():
@@ -17,23 +24,46 @@ def health():
         "status": "healthy"
     })
 
-@app.route("/orders", methods=["GET", "POST"])
-def manage_orders():
+@app.route("/create-demo-order")
+def create_demo_order():
 
-    if request.method == "POST":
+    order = {
+        "order_id": redis_client.llen("orders") + 1,
+        "product": "Laptop"
+    }
 
-        order = request.json
-
-        orders.append(order)
-
-        return jsonify({
-            "message": "Order created",
-            "order": order
-        }), 201
+    redis_client.rpush(
+        "orders",
+        json.dumps(order)
+    )
 
     return jsonify({
-        "orders": orders
+        "message": "Demo order created",
+        "order": order
+    })
+
+@app.route("/orders")
+def get_orders():
+
+    orders = redis_client.lrange(
+        "orders",
+        0,
+        -1
+    )
+
+    order_list = []
+
+    for order in orders:
+        order_list.append(
+            json.loads(order)
+        )
+
+    return jsonify({
+        "orders": order_list
     })
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(
+        host="0.0.0.0",
+        port=5000
+    )
