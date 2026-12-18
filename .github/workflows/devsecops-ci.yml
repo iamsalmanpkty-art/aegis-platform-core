@@ -1,4 +1,48 @@
-name: Placeholder
+name: Aegis DevSecOps CI
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Flask and Redis Automated Tests
+
+    runs-on: ubuntu-latest
+
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install -r app/requirements.txt
+
+      - name: Verify Redis Connection
+        run: |
+          python -c "import redis; print(redis.Redis(host='localhost', port=6379).ping())"
+
+      - name: Run Automated Tests
+        run: |
+          python -m pytest app/test_main.py -v
