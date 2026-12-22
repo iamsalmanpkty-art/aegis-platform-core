@@ -1,0 +1,43 @@
+name: aegis-compose
+
+services:
+
+  # Flask API Service
+  api:
+    build:
+      context: ./app
+
+    ports:
+      - "127.0.0.1:5002:5000"
+
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+    mem_limit: 256m
+
+    restart: unless-stopped
+
+  # Redis Database Service
+  redis:
+    image: redis:7
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    volumes:
+      - redis_data:/data
+
+    mem_limit: 128m
+
+    restart: unless-stopped
+
+volumes:
+  redis_data:
